@@ -765,6 +765,8 @@ public class AWSS3MapStorage extends MapStorage {
     		}
 			done = true;
         } catch (S3Exception | UncheckedIOException x) {
+            // A lost response can leave the object at a different value than our cache.
+            standalone_cache.remove(fileid);
         	Log.severe("AWS Exception", x);
         } catch (StorageShutdownException x) {
     	} finally {

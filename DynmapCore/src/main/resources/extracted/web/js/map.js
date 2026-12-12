@@ -617,9 +617,20 @@ DynMap.prototype = {
 		}
 
 		$(me).trigger('worldupdating');
-		$.getJSON(me.formatUrl('update', { world: me.world.name, timestamp: me.lasttimestamp, reqid: me.reqid }), function(update) {
+		var requestedWorld = me.world;
+		var writeInterval = me.options['standalone-writeinterval'];
+		var url = me.formatUrl('update', { world: requestedWorld.name, timestamp: me.lasttimestamp, reqid: me.reqid });
+		if (writeInterval) {
+			// Publication timestamps can stay unchanged. Share a fresh URL across viewers of each polling window.
+			var poll = Math.floor(Date.now() / Math.max(1000, me.options.updaterate));
+			url = url.replace(/(#.*)?$/, function(fragment) {
+				var query = url.indexOf('?');
+				return (query >= 0 && query < url.length - fragment.length ? '&' : '?') + 'dynmap-poll=' + poll + fragment;
+			});
+		}
+		$.getJSON(url, function(update) {
 				me.reqid++; // Bump request ID always
-				if (!update) {
+				if (!update || (writeInterval && requestedWorld !== me.world)) {
 					setTimeout(function() { me.update(); }, me.options.updaterate);
 					return;
 				}
@@ -635,7 +646,16 @@ DynMap.prototype = {
 					}
 					return;
 				}
-				if (me.lasttimestamp == update.timestamp) { // Same as last update?
+				var sameWorld = requestedWorld === me.lastUpdateWorld;
+				var sameSnapshot = writeInterval ? sameWorld && me.lastUpdateTimestamp === update.timestamp :
+					me.lasttimestamp == update.timestamp;
+				if (sameSnapshot) {
+					// Keep the clocks in sync with a stationary world without replaying events or players.
+					if (writeInterval && Date.now() - me.lastWorldTimeUpdate >= writeInterval) {
+						me.lastWorldTimeUpdate = Date.now();
+						$(me).trigger('worldtimeupdated', [ update ]);
+					}
+					me.missedupdates = 0;
 					setTimeout(function() { me.update(); }, me.options.updaterate);
 					return;
 				}
@@ -711,13 +731,21 @@ DynMap.prototype = {
 					//divs.filter(function(i){return parseInt(divs[i].attr('rel')) > timestamp+me.options.messagettl;}).remove();
 				});
 
+				if (writeInterval) {
+					// Another world can have an older unchanged snapshot. Keep the event cursor ahead of it.
+					me.lasttimestamp = !me.lastUpdateWorld || (sameWorld && update.timestamp < me.lastUpdateTimestamp) ?
+						update.timestamp : Math.max(me.lasttimestamp, update.timestamp);
+					me.lastUpdateWorld = requestedWorld;
+					me.lastUpdateTimestamp = update.timestamp;
+					me.lastWorldTimeUpdate = Date.now();
+				}
 				$(me).trigger('worldupdated', [ update ]);
 
-				me.lasttimestamp = update.timestamp;
+				if (!writeInterval) me.lasttimestamp = update.timestamp;
 				me.missedupdates = 0;
 				setTimeout(function() { me.update(); }, me.options.updaterate);
 			}, function(status, statusText, request) {
-				me.lasttimestamp--;	// Avoid same TS URL
+				if (!writeInterval) me.lasttimestamp--;	// Avoid same TS URL
 				me.missedupdates++;
 				if(me.missedupdates > 2) {
 					me.alertbox
