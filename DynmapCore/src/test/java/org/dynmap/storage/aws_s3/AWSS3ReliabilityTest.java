@@ -75,4 +75,14 @@ public class AWSS3ReliabilityTest {
         assertTrue(storage.setStandaloneFile("update.json",b));
         verify(client).putObject(any(PutObjectRequest.class),any(RequestBody.class));
     }
+    @Test public void aLostPutResponseInvalidatesThePreviouslyCachedDigest() {
+        when(client.putObject(any(PutObjectRequest.class), any(RequestBody.class)))
+                .thenReturn(null)
+                .thenThrow(new UncheckedIOException(new IOException()))
+                .thenReturn(null);
+        assertTrue(storage.setStandaloneFile("update.json", bytes(1)));
+        assertFalse(storage.setStandaloneFile("update.json", bytes(2)));
+        assertTrue(storage.setStandaloneFile("update.json", bytes(1)));
+        verify(client, times(3)).putObject(any(PutObjectRequest.class), any(RequestBody.class));
+    }
 }

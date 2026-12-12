@@ -15,6 +15,7 @@ import java.util.Iterator;
 import java.util.List;
 
 import org.dynmap.storage.MapStorage;
+import org.dynmap.storage.aws_s3.AWSS3MapStorage;
 import org.dynmap.utils.BufferInputStream;
 import org.dynmap.utils.BufferOutputStream;
 import org.dynmap.utils.RetryingFileQueue;
@@ -49,11 +50,16 @@ public class JsonFileClientUpdateComponent extends ClientUpdateComponent {
     private MessageDigest md;
     private MapStorage storage;
     private File baseStandaloneDir;
+    private final StandaloneWorldUpdate.Writer worldUpdateWriter;
 
     private final RetryingFileQueue files = new RetryingFileQueue(
-            (name, content) -> storage.setStandaloneFile(name, content),
+            this::writeFile,
             MapManager::scheduleDelayedJob,
             name -> Log.severe("Exception while writing JSON-file - " + name + "; retry queued"));
+
+    private boolean writeFile(String name, BufferOutputStream content) {
+        return worldUpdateWriter != null ? worldUpdateWriter.write(name, content) : storage.setStandaloneFile(name, content);
+    }
 
     private void enqueueFileWrite(String filename, byte[] content, boolean phpwrap) {
         BufferOutputStream buf = null;
@@ -85,6 +91,11 @@ public class JsonFileClientUpdateComponent extends ClientUpdateComponent {
         chat_perms = configuration.getBoolean("webchat-permissions", false);
         lengthlimit = configuration.getInteger("chatlengthlimit", 256); 
         storage = core.getDefaultMapStorage();
+        int refreshSeconds = configuration.getInteger("unchanged-world-refresh-interval", 0);
+        worldUpdateWriter = storage instanceof AWSS3MapStorage && jsonInterval > 0
+                && refreshSeconds * 1000L > jsonInterval
+                ? new StandaloneWorldUpdate.Writer(storage::setStandaloneFile, System::nanoTime, refreshSeconds * 1000L)
+                : null;
         baseStandaloneDir = new File(core.configuration.getString("webpath", "web"), "standalone");
         if (!baseStandaloneDir.isAbsolute()) {
             baseStandaloneDir = new File(core.getDataFolder(), baseStandaloneDir.toString());
@@ -118,6 +129,7 @@ public class JsonFileClientUpdateComponent extends ClientUpdateComponent {
             @Override
             public void triggered(JSONObject t) {
                 s(t, "jsonfile", true);
+                if (worldUpdateWriter != null) s(t, "standalone-writeinterval", jsonInterval);
                 s(t, "allowwebchat", allowwebchat);
                 s(t, "webchat-requires-login", req_login);
                 s(t, "loginrequired", core.isLoginRequired());
@@ -270,13 +282,14 @@ public class JsonFileClientUpdateComponent extends ClientUpdateComponent {
     @SuppressWarnings("unchecked")
     protected void writeUpdates() {
         if(core.mapManager == null) return;
+        long timestamp = worldUpdateWriter != null ? System.currentTimeMillis() : currentTimestamp;
         //Handles Updates
         ArrayList<DynmapWorld> wlist = new ArrayList<DynmapWorld>(core.mapManager.getWorlds());	// Grab copy of world list
         for (int windx = 0; windx < wlist.size(); windx++) {
         	DynmapWorld dynmapWorld = wlist.get(windx);
             JSONObject update = new JSONObject();
-            update.put("timestamp", currentTimestamp);
-            ClientUpdateEvent clientUpdate = new ClientUpdateEvent(currentTimestamp - 30000, dynmapWorld, update);
+            update.put("timestamp", timestamp);
+            ClientUpdateEvent clientUpdate = new ClientUpdateEvent(timestamp - 30000, dynmapWorld, update);
             clientUpdate.include_all_users = true;
             core.events.trigger("buildclientupdate", clientUpdate);
 
@@ -289,11 +302,14 @@ public class JsonFileClientUpdateComponent extends ClientUpdateComponent {
                 outputFile = "dynmap_" + dynmapWorld.getName() + ".json";
             }
 
-            CompletableFuture.runAsync(() -> {
-                byte[] content = Json.stringifyJson(update).getBytes(cs_utf8);
-
-                enqueueFileWrite(outputFile, content, dowrap);
-            });
+            if (worldUpdateWriter != null && !dowrap) {
+                files.enqueue(outputFile, new StandaloneWorldUpdate(update));
+            } else {
+                CompletableFuture.runAsync(() -> {
+                    byte[] content = Json.stringifyJson(update).getBytes(cs_utf8);
+                    enqueueFileWrite(outputFile, content, dowrap);
+                });
+            }
         }
     }
     

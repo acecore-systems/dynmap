@@ -91,6 +91,9 @@ components:
     hidenames: false
   #- class: org.dynmap.JsonFileClientUpdateComponent
   #  writeinterval: 1
+  #  # S3 only: republish unchanged world JSON after this many seconds (0 disables skipping).
+  #  # Pick a value greater than writeinterval. Changes are still published on the next write.
+  #  unchanged-world-refresh-interval: 0
   #  sendhealth: true
   #  sendposition: true
   #  allowwebchat: true
