@@ -621,8 +621,8 @@ DynMap.prototype = {
 		var writeInterval = me.options['standalone-writeinterval'];
 		var url = me.formatUrl('update', { world: requestedWorld.name, timestamp: me.lasttimestamp, reqid: me.reqid });
 		if (writeInterval) {
-			// Publication timestamps can stay unchanged. Share a fresh URL across viewers of each polling window.
-			var poll = Math.floor(Date.now() / Math.max(1000, me.options.updaterate));
+			// A cursor can stay unchanged. Use a shared URL window no shorter than the publication interval.
+			var poll = Math.floor(Date.now() / Math.max(1000, writeInterval, me.options.updaterate));
 			url = url.replace(/(#.*)?$/, function(fragment) {
 				var query = url.indexOf('?');
 				return (query >= 0 && query < url.length - fragment.length ? '&' : '?') + 'dynmap-poll=' + poll + fragment;
@@ -655,7 +655,7 @@ DynMap.prototype = {
 						me.lastWorldTimeUpdate = Date.now();
 						$(me).trigger('worldtimeupdated', [ update ]);
 					}
-					me.missedupdates = 0;
+					if (writeInterval) me.missedupdates = 0;
 					setTimeout(function() { me.update(); }, me.options.updaterate);
 					return;
 				}

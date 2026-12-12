@@ -56,19 +56,21 @@ test('an unchanged snapshot gets a fresh polling URL and resyncs clocks without 
     const { poll, events, advance, map } = fixture();
     const update = snapshot(120, 500, [{ timestamp: 115, type: 'chat' }]);
     const initial = poll();
-    assert.equal(initial.url, 'updates/first.json?_=0&dynmap-poll=50#map');
+    assert.equal(initial.url, 'updates/first.json?_=0&dynmap-poll=1#map');
     initial.ok(update);
     assert.equal(events.filter(([name]) => name === 'worldupdate').length, 1);
 
     advance(2000);
     const failed = poll();
-    assert.equal(failed.url, 'updates/first.json?_=120&dynmap-poll=51#map');
+    assert.equal(failed.url, 'updates/first.json?_=120&dynmap-poll=1#map');
     failed.fail();
     assert.equal(map.lasttimestamp, 120);
 
     advance(58000);
     events.length = 0;
-    poll().ok(update);
+    const refreshed = poll();
+    assert.equal(refreshed.url, 'updates/first.json?_=120&dynmap-poll=2#map');
+    refreshed.ok(update);
     assert.deepEqual(events.map(([name]) => name), ['worldupdating', 'worldtimeupdated']);
     assert.equal(map.missedupdates, 0);
     assert.equal(events[1][1][0].servertime, 500);
