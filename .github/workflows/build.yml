@@ -26,10 +26,9 @@ jobs:
           - platform: spigot26
             release_kind: mc26
     env:
-      # The task branch is temporary for testing artifact download before merge.
       RELEASE_PUSH: >-
         ${{ github.repository == 'acecore-systems/dynmap' && github.event_name == 'push' &&
-        (github.ref == 'refs/heads/v3.0' || github.ref == 'refs/heads/codex/dynmap-actions-deploy') && 'true' || 'false' }}
+        github.ref == 'refs/heads/v3.0' && 'true' || 'false' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
