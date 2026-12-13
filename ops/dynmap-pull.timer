@@ -1,0 +1,10 @@
+[Unit]
+Description=Look for successful Dynmap builds every ten minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=10min
+AccuracySec=20s
+
+[Install]
+WantedBy=timers.target
