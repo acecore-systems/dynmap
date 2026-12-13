@@ -60,6 +60,21 @@ CI成功後もdraft PRで差分と検証範囲を確認し、マージと本番�
 | #2 | Minecraft 26.2候補、helper・モデル・Java/Gradle互換性 | 上流SHAと採否・既知制限を記録する独立PR |
 | #3 | ビルド対象選択、CI、版識別、同梱検査、非公式窓口 | この文書とワークフロー |
 
+### Community Edition の描画修正
+
+`v3.0-community-edition` の `df4a95b3` を確認し、既存Paper系と26.2で共有する修正を選びました。
+
+| 上流 | 取り込んだ修正 |
+| --- | --- |
+| [6044637a](https://github.com/webbukkit/dynmap/commit/6044637ae4a38d9aa5cd66502fc37a89237e32cd) | `minecraft:` 付きのチャンク状態とStarlightが保存したスカイライトを認識する |
+| [d6a257a5](https://github.com/webbukkit/dynmap/commit/d6a257a52367bddf0acc219e235739615d7a0a34) | 回転元に一致するブロック状態がないモデル定義を読み飛ばす |
+| [63a11c2b](https://github.com/webbukkit/dynmap/commit/63a11c2b523b21e607ee097be0031b2570813113) | マングローブの葉にバイオーム色を適用する |
+| [526a66b9](https://github.com/webbukkit/dynmap/commit/526a66b91e7aeda4b7cd40236ed854bfe94b9043) | 直角回転で生じる水没ブロックの縞、雪付きブロックの上面色、1.21.5以降のクリーキングの心臓を修正する |
+
+クリーキングの心臓には26.2対応で導入済みのテクスチャを利用します。硫黄・辰砂のハーフブロック、
+銅ゴーレム像、パッチの四隅の検査はフォークに同等の修正があります。新しいプラットフォーム対応、
+ビルドの統合、看板・ベッドのテクスチャ定義の変更は、別途対応バージョンと資材を検証する対象です。
+
 ## 段階的な稼働検証
 
 1. 読み取り専用で稼働版、Java、設定、拡張プラグイン、エラーを確認し検証先を選ぶ。

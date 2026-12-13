@@ -1203,12 +1203,15 @@ public abstract class GenericMapChunkCache extends MapChunkCache {
 		if (nbt == null) return null;
 		String status = nbt.getString("Status");
 		int version = orignbt.getInt("DataVersion");
-		boolean lit = nbt.getBoolean("isLightOn");
+		// Starlight can persist valid light arrays with isLightOn set to false.
+		boolean lit = nbt.getBoolean("isLightOn") || orignbt.contains("starlight.light_version");
 		boolean hasLitState = false;
 		if (status != null) {
+			String vanillaStatus = status.startsWith("minecraft:") ? status.substring("minecraft:".length()) : status;
 			for (String litState : litStates) {
-				if (status.equals(litState)) {
+				if (vanillaStatus.equals(litState)) {
 					hasLitState = true;
+					break;
 				}
 			}
 		}

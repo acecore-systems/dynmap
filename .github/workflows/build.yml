@@ -45,6 +45,9 @@ jobs:
       - name: Test shared core
         if: matrix.platform == 'core'
         run: bash gradlew -PdynmapPlatform=core -PjettyTestJavaHome="$JAVA_HOME_8_X64" :DynmapCore:test --no-daemon --console=plain
+      - name: Test private release selection and backups
+        if: matrix.platform == 'core'
+        run: python3 -B ops/test_dynmap_release.py
       - name: Build and inspect Spigot jar
         if: matrix.platform == 'spigot'
         run: bash gradlew -PdynmapPlatform=spigot verifySpigotJar --no-daemon --console=plain
