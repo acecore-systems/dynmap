@@ -74,15 +74,18 @@ public class JsonFileClientUpdateComponent extends ClientUpdateComponent {
             Log.warning("Standalone world bundle unavailable: snapshots are ineligible or over the bundle limits");
         }
         bundleUnavailable = !available;
+        AWSS3MapStorage bundleStorage = (AWSS3MapStorage) storage;
         if (bundleTrial != null) {
             try {
-                if (!storage.setStandaloneFile(name, content)) Log.warning("Standalone world bundle trial write failed");
+                if (!bundleStorage.setStandaloneWorldBundleFile(name, content, true)) {
+                    Log.warning("Standalone world bundle trial was skipped or failed");
+                }
             } catch (RuntimeException failure) {
                 Log.warning("Standalone world bundle trial write failed");
             }
-            return true; // Trial requests have a fixed budget including failed attempts.
+            return true; // The trial queue never retries a capture.
         }
-        return storage.setStandaloneFile(name, content);
+        return bundleStorage.setStandaloneWorldBundleFile(name, content, false);
     }
 
     private boolean writeFile(String name, BufferOutputStream content) {

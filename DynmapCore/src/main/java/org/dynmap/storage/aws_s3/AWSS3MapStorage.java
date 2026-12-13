@@ -687,6 +687,12 @@ public class AWSS3MapStorage extends MapStorage {
     public boolean setStandaloneFile(String fileid, BufferOutputStream content) {
         return setWebFile("standalone/" + fileid, content, false);
     }
+    /** The bundle queue is the sole writer for this distinct standalone namespace. */
+    public boolean setStandaloneWorldBundleFile(String fileid, BufferOutputStream content, boolean trial) {
+        if (!fileid.matches("_dynmap-world-bundle/[A-Za-z0-9_-]{8,48}\\.json")) return false;
+        return writeWebFile("standalone/" + fileid, content, false, trial);
+    }
+
     // Test if storage needs static web files
     public boolean needsStaticWebFiles() {
     	return true;
@@ -702,12 +708,17 @@ public class AWSS3MapStorage extends MapStorage {
     }
 
     private synchronized boolean setWebFile(String fileid, BufferOutputStream content, boolean verifyExisting) {
+        return writeWebFile(fileid, content, verifyExisting, false);
+    }
+
+    private boolean writeWebFile(String fileid, BufferOutputStream content, boolean verifyExisting, boolean trial) {
     	
     	boolean done = false;
     	String baseKey = prefix + fileid;
     	S3Client s3 = null;
     	try {
-        	s3 = getConnection();
+            s3 = trial ? tryGetBundleTrialConnection() : getConnection();
+            if (s3 == null) return false;
     		byte[] cacheval = standalone_cache.get(fileid);
     		
     		if (content == null) { // Delete?
@@ -775,19 +786,38 @@ public class AWSS3MapStorage extends MapStorage {
         return done;
     }
 
+    // Called with cpool locked. Taking a client removes it until releaseConnection.
+    private S3Client takeIdleClient() {
+        for (int i = 0; i < cpool.length; i++) {
+            if (cpool[i] != null) {
+                S3Client client = cpool[i];
+                cpool[i] = null;
+                return client;
+            }
+        }
+        return null;
+    }
+
+    private S3Client tryGetBundleTrialConnection() throws StorageShutdownException {
+        synchronized (cpool) {
+            if (isShutdown) throw new StorageShutdownException();
+            if (cpoolCount >= POOLSIZE) {
+                int idle = 0;
+                for (S3Client client : cpool) if (client != null) idle++;
+                if (idle < 2) return null;
+            }
+            // Use an idle client only and leave capacity for regular publication.
+            return takeIdleClient();
+        }
+    }
+
     private S3Client getConnection() throws S3Exception, StorageShutdownException {
         S3Client c = null;
         if (isShutdown) throw new StorageShutdownException();
         synchronized (cpool) {
             while (c == null) {
                 if (isShutdown) throw new StorageShutdownException();
-                for (int i = 0; i < cpool.length; i++) {    // See if available connection
-                    if (cpool[i] != null) { // Found one
-                        c = cpool[i];
-                        cpool[i] = null;
-                        break;
-                    }
-                }
+                c = takeIdleClient();
                 if (c == null) {
                     if (cpoolCount < POOLSIZE) {  // Still more we can have
                         c = RetryingS3Client.wrap(new DefaultS3ClientBuilder()
