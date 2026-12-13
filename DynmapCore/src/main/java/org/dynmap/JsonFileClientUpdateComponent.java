@@ -12,7 +12,9 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.dynmap.storage.MapStorage;
 import org.dynmap.storage.aws_s3.AWSS3MapStorage;
@@ -51,11 +53,37 @@ public class JsonFileClientUpdateComponent extends ClientUpdateComponent {
     private MapStorage storage;
     private File baseStandaloneDir;
     private final StandaloneWorldUpdate.Writer worldUpdateWriter;
+    private final String worldBundleFile;
+    private final boolean bundleOnly;
+    private final StandaloneWorldBundle.Trial bundleTrial;
+    private boolean bundleUnavailable;
 
     private final RetryingFileQueue files = new RetryingFileQueue(
             this::writeFile,
             MapManager::scheduleDelayedJob,
             name -> Log.severe("Exception while writing JSON-file - " + name + "; retry queued"));
+
+    private final RetryingFileQueue bundleFiles = new RetryingFileQueue(
+            this::writeBundle,
+            MapManager::scheduleDelayedJob,
+            name -> Log.severe("Standalone world bundle write failed; latest snapshot retained for retry"));
+
+    private boolean writeBundle(String name, BufferOutputStream content) {
+        boolean available = ((StandaloneWorldBundle) content).encode();
+        if (!available && !bundleUnavailable) {
+            Log.warning("Standalone world bundle unavailable: snapshots are ineligible or over the bundle limits");
+        }
+        bundleUnavailable = !available;
+        if (bundleTrial != null) {
+            try {
+                if (!storage.setStandaloneFile(name, content)) Log.warning("Standalone world bundle trial write failed");
+            } catch (RuntimeException failure) {
+                Log.warning("Standalone world bundle trial write failed");
+            }
+            return true; // Trial requests have a fixed budget including failed attempts.
+        }
+        return storage.setStandaloneFile(name, content);
+    }
 
     private boolean writeFile(String name, BufferOutputStream content) {
         return worldUpdateWriter != null ? worldUpdateWriter.write(name, content) : storage.setStandaloneFile(name, content);
@@ -96,6 +124,19 @@ public class JsonFileClientUpdateComponent extends ClientUpdateComponent {
                 && refreshSeconds * 1000L > jsonInterval
                 ? new StandaloneWorldUpdate.Writer(storage::setStandaloneFile, System::nanoTime, refreshSeconds * 1000L)
                 : null;
+        String bundleMode = configuration.getString("world-update-bundle-mode", "individual");
+        String generation = configuration.getString("world-update-bundle-generation", "");
+        boolean trial = "test".equals(bundleMode);
+        boolean wantsBundle = trial || "dual".equals(bundleMode) || "bundle".equals(bundleMode);
+        String bundleFile = wantsBundle && storage instanceof AWSS3MapStorage && core.isInternalWebServerDisabled
+                && jsonInterval >= StandaloneWorldBundle.MIN_INTERVAL_MS && jsonInterval <= StandaloneWorldBundle.MAX_INTERVAL_MS
+                ? StandaloneWorldBundle.fileFor(generation) : null;
+        if (!"individual".equals(bundleMode) && bundleFile == null) {
+            Log.warning("Invalid standalone world bundle configuration; using individual world JSON files");
+        }
+        worldBundleFile = bundleFile;
+        bundleOnly = bundleFile != null && "bundle".equals(bundleMode);
+        bundleTrial = trial && bundleFile != null ? new StandaloneWorldBundle.Trial(core.getDataFolder().toPath(), generation) : null;
         baseStandaloneDir = new File(core.configuration.getString("webpath", "web"), "standalone");
         if (!baseStandaloneDir.isAbsolute()) {
             baseStandaloneDir = new File(core.getDataFolder(), baseStandaloneDir.toString());
@@ -282,7 +323,11 @@ public class JsonFileClientUpdateComponent extends ClientUpdateComponent {
     @SuppressWarnings("unchecked")
     protected void writeUpdates() {
         if(core.mapManager == null) return;
-        long timestamp = worldUpdateWriter != null ? System.currentTimeMillis() : currentTimestamp;
+        long timestamp = worldUpdateWriter != null || bundleOnly ? System.currentTimeMillis() : currentTimestamp;
+        boolean dowrap = storage.wrapStandaloneJSON(core.isLoginSupportEnabled());
+        boolean publishBundle = worldBundleFile != null && timestamp > 0 && (bundleTrial == null || bundleTrial.nextCapture());
+        Map<String, JSONObject> snapshots = publishBundle && !dowrap && !core.isLoginSupportEnabled()
+                && !core.isLoginRequired() && !core.player_info_protected ? new LinkedHashMap<>() : null;
         //Handles Updates
         ArrayList<DynmapWorld> wlist = new ArrayList<DynmapWorld>(core.mapManager.getWorlds());	// Grab copy of world list
         for (int windx = 0; windx < wlist.size(); windx++) {
@@ -293,8 +338,17 @@ public class JsonFileClientUpdateComponent extends ClientUpdateComponent {
             clientUpdate.include_all_users = true;
             core.events.trigger("buildclientupdate", clientUpdate);
 
+            String world = dynmapWorld.getName();
+            if (snapshots != null) {
+                if (StandaloneWorldBundle.eligibleWorld(world, dynmapWorld.isProtected(), update)) {
+                    snapshots.put(world, new JSONObject(update));
+                } else {
+                    snapshots = null;
+                }
+            }
+            if (bundleOnly) continue;
+
             String outputFile;
-            boolean dowrap = storage.wrapStandaloneJSON(core.isLoginSupportEnabled());
             if(dowrap) {
                 outputFile = "updates_" + dynmapWorld.getName() + ".php";
             }
@@ -310,6 +364,9 @@ public class JsonFileClientUpdateComponent extends ClientUpdateComponent {
                     enqueueFileWrite(outputFile, content, dowrap);
                 });
             }
+        }
+        if (publishBundle) {
+            bundleFiles.enqueue(worldBundleFile, new StandaloneWorldBundle(snapshots, timestamp, jsonInterval));
         }
     }
     

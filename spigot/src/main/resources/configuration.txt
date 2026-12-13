@@ -94,6 +94,9 @@ components:
   #  # S3 only: republish unchanged world JSON after this many seconds (0 disables skipping).
   #  # Pick a value greater than writeinterval. Changes are still published on the next write.
   #  unchanged-world-refresh-interval: 0
+  #  # Public S3 with a compatible edge reader only. See docs/r2-world-bundles.md before changing this.
+  #  world-update-bundle-mode: individual
+  #  world-update-bundle-generation: ""
   #  sendhealth: true
   #  sendposition: true
   #  allowwebchat: true
