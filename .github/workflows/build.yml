@@ -20,6 +20,16 @@ jobs:
       fail-fast: false
       matrix:
         platform: [core, spigot, spigot26, forge112]
+        include:
+          - platform: spigot
+            release_kind: legacy
+          - platform: spigot26
+            release_kind: mc26
+    env:
+      # The task branch is temporary for testing artifact download before merge.
+      RELEASE_PUSH: >-
+        ${{ github.repository == 'acecore-systems/dynmap' && github.event_name == 'push' &&
+        (github.ref == 'refs/heads/v3.0' || github.ref == 'refs/heads/codex/dynmap-actions-deploy') && 'true' || 'false' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -54,6 +64,38 @@ jobs:
       - name: Test patched package and build legacy Forge on Java 8
         if: matrix.platform == 'forge112'
         run: java -cp oldgradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain -p oldbuilds :jetty-http-patched:verifyPatchedJettyHttp :forge-1.12.2:build --no-daemon --console=plain
+      - name: Ensure system Python has cryptography
+        if: matrix.platform == 'core' || (matrix.release_kind && env.RELEASE_PUSH == 'true')
+        run: |
+          if ! /usr/bin/python3 -c 'import cryptography'; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends python3-cryptography
+          fi
+      - name: Test encrypted release delivery
+        if: matrix.platform == 'core'
+        run: |
+          /usr/bin/python3 -B ops/test_seal_release.py
+          /usr/bin/python3 -B ops/test_pull_release.py
+      - name: Encrypt the verified release JAR
+        id: seal_release
+        if: matrix.release_kind && env.RELEASE_PUSH == 'true'
+        env:
+          RELEASE_KIND: ${{ matrix.release_kind }}
+          DYNMAP_RELEASE_PUBLIC_KEY: ${{ vars.DYNMAP_RELEASE_PUBLIC_KEY }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/dynmap-release"
+          /usr/bin/python3 -B ops/seal_release.py --revision "$GITHUB_SHA" --kind "$RELEASE_KIND" \
+            --output "$RUNNER_TEMP/dynmap-release/release.enc"
+      - name: Upload the encrypted release
+        if: steps.seal_release.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: deploy-${{ matrix.release_kind }}-${{ github.sha }}
+          path: ${{ runner.temp }}/dynmap-release/release.enc
+          retention-days: 14
+          compression-level: 0
+          overwrite: true
+          if-no-files-found: error
       - name: Preserve verification reports (no plugin binaries)
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
