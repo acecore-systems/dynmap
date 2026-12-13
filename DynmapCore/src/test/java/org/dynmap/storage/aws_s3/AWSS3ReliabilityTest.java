@@ -5,6 +5,9 @@ import static org.mockito.Mockito.*;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.lang.reflect.Field;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
 import org.dynmap.*;
 import org.dynmap.storage.*;
 import org.dynmap.utils.BufferOutputStream;
@@ -75,6 +78,47 @@ public class AWSS3ReliabilityTest {
         assertTrue(storage.setStandaloneFile("update.json",b));
         verify(client).putObject(any(PutObjectRequest.class),any(RequestBody.class));
     }
+    @Test public void aBlockedTrialWriteDoesNotBlockIndividualPublication() throws Exception {
+        S3Client trialClient = mock(S3Client.class);
+        field("cpool", new S3Client[] {trialClient, client, null, null});
+        field("cpoolCount", 2);
+        CountDownLatch enteredTrial = new CountDownLatch(1);
+        CountDownLatch finishTrial = new CountDownLatch(1);
+        when(trialClient.putObject(any(PutObjectRequest.class), any(RequestBody.class))).thenAnswer(call -> {
+            enteredTrial.countDown();
+            assertTrue(finishTrial.await(5, TimeUnit.SECONDS));
+            throw new UncheckedIOException(new IOException());
+        });
+        FutureTask<Boolean> trial = start(() -> storage.setStandaloneWorldBundleFile("_dynmap-world-bundle/trial-a1.json", bytes(1), true));
+        try {
+            assertTrue(enteredTrial.await(2, TimeUnit.SECONDS));
+            FutureTask<Boolean> individual = start(() -> storage.setStandaloneFile("dynmap_world.json", bytes(2)));
+            assertTrue(individual.get(2, TimeUnit.SECONDS));
+            verify(client).putObject(any(PutObjectRequest.class), any(RequestBody.class));
+        } finally {
+            finishTrial.countDown();
+        }
+        assertFalse(trial.get(2, TimeUnit.SECONDS));
+    }
+
+    @Test public void aTrialLeavesTheLastIdleClientForRegularWrites() throws Exception {
+        field("cpoolCount", 4);
+        assertFalse(start(() -> storage.setStandaloneWorldBundleFile("_dynmap-world-bundle/trial-a1.json", bytes(1), true))
+                .get(2, TimeUnit.SECONDS));
+        verifyNoInteractions(client);
+        assertFalse(storage.setStandaloneWorldBundleFile("dynmap_world.json", bytes(1), true));
+        assertTrue(storage.setStandaloneFile("dynmap_world.json", bytes(1)));
+        verify(client).putObject(any(PutObjectRequest.class), any(RequestBody.class));
+    }
+
+    private static FutureTask<Boolean> start(java.util.concurrent.Callable<Boolean> action) {
+        FutureTask<Boolean> task = new FutureTask<>(action);
+        Thread worker = new Thread(task);
+        worker.setDaemon(true);
+        worker.start();
+        return task;
+    }
+
     @Test public void aLostPutResponseInvalidatesThePreviouslyCachedDigest() {
         when(client.putObject(any(PutObjectRequest.class), any(RequestBody.class)))
                 .thenReturn(null)
