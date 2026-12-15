@@ -24,7 +24,7 @@ allprojects  {
   apply plugin: 'java'
   
   group = 'us.dynmap'
-  version = '3.9-SNAPSHOT'
+  version = '3.10.0'
 
 }
 
@@ -45,7 +45,10 @@ ext {
 }
 
 subprojects {  
-  apply plugin: rootProject.ext.shadowPluginId
+  if (!(name in ['fabric-26.1', 'forge-26.1'])) {
+    apply plugin: rootProject.ext.shadowPluginId
+  }
+  ext.fullVersion = project.version.toString() + '-' + rootProject.ext.globals.buildNumber
   apply plugin: 'java'
   apply plugin: 'maven-publish'
 
@@ -53,7 +56,7 @@ subprojects {
     sourceCompatibility = JavaVersion.VERSION_1_8
     targetCompatibility = JavaVersion.VERSION_1_8
     if (rootProject.ext.shadowPluginId == 'com.gradleup.shadow') {
-        toolchain { languageVersion = JavaLanguageVersion.of(21) }
+        toolchain { languageVersion = JavaLanguageVersion.of(project.name in ['fabric-26.1', 'forge-26.1'] ? 25 : 21) }
     }
   }
   tasks.withType(JavaCompile) {

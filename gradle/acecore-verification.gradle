@@ -15,8 +15,8 @@ def sha256 = { File file ->
 if (findProject(':spigot') != null) {
     tasks.register('verifySpigotJar') {
         dependsOn ':spigot:shadowJar', ':DynmapCore:test', ':spigot:test'
-        if (findProject(':bukkit-helper-26-2') != null) {
-            dependsOn ':bukkit-helper-26-2:test'
+        if (findProject(':paper-helper-26x') != null) {
+            dependsOn ':paper-helper-26x:test'
         }
         doLast {
             File jar = project(':spigot').tasks.named('shadowJar').get().archiveFile.get().asFile
@@ -29,9 +29,11 @@ if (findProject(':spigot') != null) {
                     it.name ==~ /META-INF\/versions\/\d+\/org\/yaml\/snakeyaml\/.*/ }) {
                     throw new GradleException('SnakeYAML must be relocated to the Dynmap package')
                 }
-                if (findProject(':bukkit-helper-26-2') != null &&
-                    zip.getEntry('org/dynmap/bukkit/helper/v26_2/BukkitVersionHelperSpigot26_2.class') == null) {
-                    throw new GradleException('Minecraft 26 helper is missing')
+                ['v26_2/BukkitVersionHelperSpigot26_2', 'v26x/BukkitVersionHelperSpigot26x', 'v26x/MapChunkCache26x'].each { helper ->
+                    boolean present = zip.getEntry("org/dynmap/bukkit/helper/${helper}.class") != null
+                    if (present != (findProject(':paper-helper-26x') != null)) {
+                        throw new GradleException("Unexpected Minecraft 26 helper packaging: ${helper}")
+                    }
                 }
                 [
                     'org/dynmap/bukkit/DynmapPlugin.class',

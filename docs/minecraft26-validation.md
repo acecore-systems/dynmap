@@ -1,4 +1,8 @@
-# Minecraft 26.2 候補
+# Minecraft 26.2 候補の検証記録
+
+以下はCE統合前の記録です。[CE 3.10.0の統合方針](acecore-maintenance.md)と
+[現行ビルド手順](../README.md#how-to-build)を参照してください。
+現行の出力先は `target/Dynmap-3.10.0-spigot-mc26.jar` です。
 
 Issue #2 の対象は Paper / Spigot 26.2 の隔離検証用候補です。自動本番反映や一般向けJAR配布は行いません。
 R2マーカー修正 (#1) はこの差分に含めず、ビルド基盤 (#3) を前提にします。

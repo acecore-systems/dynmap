@@ -105,8 +105,8 @@ jobs:
           path: |
             DynmapCore/build/reports/tests/
             DynmapCore/build/test-results/
-            bukkit-helper-26-2/build/reports/tests/
-            bukkit-helper-26-2/build/test-results/
+            paper-helper-26x/build/reports/tests/
+            paper-helper-26x/build/test-results/
             spigot/build/reports/tests/
             spigot/build/test-results/
             build/reports/acecore/

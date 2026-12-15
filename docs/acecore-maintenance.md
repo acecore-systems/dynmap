@@ -9,7 +9,7 @@ Apache-2.0 の LICENSE、上流 README のカスタムビルド・商標・配�
 
 ## ビルド
 
-Git、JDK 21、Gradle wrapper 8.14.7 を使います。Windowsでは `bash gradlew` を
+Git、JDK 21、Gradle wrapper 8.14.8 を使います。Windowsでは `bash gradlew` を
 `gradlew.bat` に読み替えてください。
 
 ```sh
@@ -17,11 +17,11 @@ bash gradlew -PdynmapPlatform=core :DynmapCore:test --no-daemon
 bash gradlew -PdynmapPlatform=spigot verifySpigotJar --no-daemon
 ```
 
-プロファイル省略時は上流と同じ全モジュールを構成します。`core` は共有コア/API、
+プロファイル省略時は従来のGradle 8用モジュールを構成します。`core` は共有コア/API、
 `spigot` はそれらと既存の全Bukkit helper/API/Spigotを構成します。
 異なるローダーの初期化を省く仕組みであり、Forge/Fabricの検証成功を意味しません。
 共有コアを上流に提案するときは、上流READMEどおり全対象プラットフォームの検証が必要です。
-Minecraft 26.2 / Java 25 の候補対応は Issue #2 で別に管理します。
+Minecraft 26系は `gradlew-minecraft26` で対象ごとにビルドします。
 
 `mavenLocal()` は明示的な `-PuseMavenLocal` のときだけ有効です。CIは使いません。
 既存の Maven Central / Minecraft / MikePrimm / Spigot / CodeMC / Sonatype / JitPack
@@ -31,7 +31,7 @@ Minecraft 26.2 / Java 25 の候補対応は Issue #2 で別に管理します。
 `build/reports/acecore/build.json` は実際に解決した依存の座標とSHA-256を記録します。
 これは監査記録であり、依存ロックや脆弱性評価の代替ではありません。
 
-版番号は `3.9-SNAPSHOT-acecore-<HEADの12桁>[-dirty]` です。
+版番号は `3.10.0-acecore-<HEADの12桁>[-mc26][-dirty]` です。
 Git管理ファイルまたは未追跡ソースの変更がある場合はdirtyを付けます。
 `BUILD_NUMBER` による上書きはしません。版番号をリソース処理の入力にして、
 コミット後の再ビルドでも plugin.yml / core.yml が更新されるようにしています。
@@ -60,7 +60,25 @@ CI成功後もdraft PRで差分と検証範囲を確認し、マージと本番�
 | #2 | Minecraft 26.2候補、helper・モデル・Java/Gradle互換性 | 上流SHAと採否・既知制限を記録する独立PR |
 | #3 | ビルド対象選択、CI、版識別、同梱検査、非公式窓口 | この文書とワークフロー |
 
-### Community Edition の描画修正
+### Community Edition 3.10.0 の統合
+
+[ce-3.10.0](https://github.com/webbukkit/dynmap/releases/tag/ce-3.10.0)
+（`df4a95b3db5fded5a3dd36d263a91e8ae2a8e4d9`）を履歴ごと統合しました。
+26.3以降のブロックパレット、26.4のチャンク状態キーと新ブロック、看板・ベッド・鎖・
+焚き火などの描画修正、26.xのPaper・Fabric・Forge実装を含みます。
+26.2以降の銅ゴーレム像はポーズに対応した独自描画を優先します。
+
+- 通常版はJava 25のクラスを含めず、26系版だけに `paper-helper-26x` を同梱します。
+  26.2では配備先が検査する既存名のクラスから同じ26.x実装を継承します。
+  旧版用のGradle 8、Forge 1.12.2の独立ビルド、Jetty修正、S3関連処理を維持しています。
+- [ビルド手順](../README.md#how-to-build)の通り、26系にはJava 25とGradle 9を使用します。
+  Fabric・Forgeの26系モジュール名はコンパイル基準の26.1を表します。
+  これらは通常のCI配備対象に含めません。上流の配布用ワークフローも追加しません。
+- [従来の隔離試験](minecraft26-validation.md)は旧版の結果です。
+  CE統合版のサーバー実機確認は別途必要です。自動配備の対象バージョンを広げる際には、
+  対象のサーバーごとに起動、全描画、差分更新、R2を用いた検証を行います。
+
+### 統合前に先行採用した描画修正
 
 `v3.0-community-edition` の `df4a95b3` を確認し、既存Paper系と26.2で共有する修正を選びました。
 
@@ -70,10 +88,6 @@ CI成功後もdraft PRで差分と検証範囲を確認し、マージと本番�
 | [d6a257a5](https://github.com/webbukkit/dynmap/commit/d6a257a52367bddf0acc219e235739615d7a0a34) | 回転元に一致するブロック状態がないモデル定義を読み飛ばす |
 | [63a11c2b](https://github.com/webbukkit/dynmap/commit/63a11c2b523b21e607ee097be0031b2570813113) | マングローブの葉にバイオーム色を適用する |
 | [526a66b9](https://github.com/webbukkit/dynmap/commit/526a66b91e7aeda4b7cd40236ed854bfe94b9043) | 直角回転で生じる水没ブロックの縞、雪付きブロックの上面色、1.21.5以降のクリーキングの心臓を修正する |
-
-クリーキングの心臓には26.2対応で導入済みのテクスチャを利用します。硫黄・辰砂のハーフブロック、
-銅ゴーレム像、パッチの四隅の検査はフォークに同等の修正があります。新しいプラットフォーム対応、
-ビルドの統合、看板・ベッドのテクスチャ定義の変更は、別途対応バージョンと資材を検証する対象です。
 
 ## 段階的な稼働検証
 
