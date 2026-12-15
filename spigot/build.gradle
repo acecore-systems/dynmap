@@ -26,8 +26,8 @@ java {
 
 dependencies {
     testImplementation 'junit:junit:4.13.2'
-    if (findProject(':bukkit-helper-26-2') != null) {
-        implementation(project(':bukkit-helper-26-2')) { transitive = false }
+    if (findProject(':paper-helper-26x') != null) {
+        implementation(project(':paper-helper-26x')) { transitive = false }
     }
     implementation('org.bukkit:bukkit:1.10.2-R0.1-SNAPSHOT') { transitive = false }
     compileOnly('com.nijikokun.bukkit:Permissions:3.1.6')  { transitive = false }
@@ -140,8 +140,8 @@ shadowJar {
     dependencies {
         include(dependency('org.bstats:bstats-bukkit:.*'))
         include(dependency('org.bstats:bstats-base:.*'))
-        if (findProject(':bukkit-helper-26-2') != null) {
-            include(dependency(':bukkit-helper-26-2'))
+        if (findProject(':paper-helper-26x') != null) {
+            include(dependency(':paper-helper-26x'))
         }
         include(dependency(':dynmap-api'))
         include(dependency(":DynmapCore"))
@@ -174,7 +174,7 @@ shadowJar {
     relocate('org.bstats', 'org.dynmap.bstats')
     destinationDirectory = file '../target'
     archiveBaseName = "Dynmap"
-    archiveClassifier = findProject(':bukkit-helper-26-2') != null ? 'spigot-mc26' : 'spigot'
+    archiveClassifier = findProject(':paper-helper-26x') != null ? 'spigot-mc26' : 'spigot'
 }
 shadowJar.doLast {
     task ->

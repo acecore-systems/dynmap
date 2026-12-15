@@ -169,7 +169,7 @@ updates:
       - sponge
       - mikeprimm
     directories:
-      - "/bukkit-helper-26-2"
+      - "/paper-helper-26x"
     schedule:
       interval: weekly
       day: monday

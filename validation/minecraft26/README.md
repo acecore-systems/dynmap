@@ -14,7 +14,7 @@ JDK 25で候補の `verifySpigotJar` を実行してから、同じ作業ディ�
 JDK 21を自動検出しない環境は通常の候補ビルドと同じtoolchainパラメーターを追加してください。
 
 ```sh
-bash gradlew-minecraft26 -I validation/minecraft26/classpath.init.gradle :bukkit-helper-26-2:validationClasspath
+bash gradlew-minecraft26 -I validation/minecraft26/classpath.init.gradle :paper-helper-26x:validationClasspath
 mkdir -p build/validation/minecraft26/classes
 javac -cp "$(cat build/validation/minecraft26/classpath.txt)" -d build/validation/minecraft26/classes validation/minecraft26/ValidationPlugin.java
 cp validation/minecraft26/plugin.yml build/validation/minecraft26/classes/
