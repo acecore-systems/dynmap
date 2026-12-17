@@ -35,6 +35,7 @@ minecraft {
 
 dependencies {
     implementation minecraft.dependency("net.minecraftforge:forge:${project.forge_version}")
+    // Forge 26.1-62.0.9 ships EventBus 7.0.1.
     annotationProcessor 'net.minecraftforge:eventbus-validator:7.0.1'
 
     implementation project(path: ":DynmapCore", configuration: "shadow")

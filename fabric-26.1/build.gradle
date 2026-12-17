@@ -1,5 +1,5 @@
 plugins {
-	id 'net.fabricmc.fabric-loom' version '1.17.21'
+	id 'net.fabricmc.fabric-loom' version '1.20.2'
 }
 
 base { archivesName = "Dynmap" }
@@ -39,7 +39,7 @@ dependencies {
     implementation project(path: ':DynmapCore', configuration: 'shadow')
     bundle project(path: ':DynmapCore', configuration: 'shadow')
 
-    compileOnly "me.lucko:fabric-permissions-api:0.7.0"
+    compileOnly "me.lucko:fabric-permissions-api:0.7.2"
     compileOnly 'net.luckperms:api:5.5'
 }
 
