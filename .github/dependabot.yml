@@ -188,6 +188,9 @@ updates:
         versions: ["[4.0.0,)"]
       - dependency-name: "com.sun.xml.bind:jaxb-impl"
         versions: ["[4.0.0,)"]
+      # Keep Paperweight builds reproducible while accepting new fixed releases.
+      - dependency-name: "io.papermc.paperweight.userdev"
+        versions: ["2.0.0-SNAPSHOT"]
     groups:
       bukkit-minecraft-twenty-six-minor-patch:
         patterns: ["*"]
