@@ -19,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        platform: [core, spigot, spigot26, forge112]
+        platform: [core, spigot, spigot26, fabric26, forge26, forge112]
         include:
           - platform: spigot
             release_kind: legacy
@@ -44,13 +44,19 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        if: matrix.platform == 'spigot26'
+        if: matrix.platform == 'spigot26' || matrix.platform == 'fabric26' || matrix.platform == 'forge26'
         with:
           distribution: temurin
           java-version: '25'
       - name: Build and inspect Minecraft 26 candidate
         if: matrix.platform == 'spigot26'
         run: bash gradlew-minecraft26 verifySpigotJar --no-daemon --console=plain
+      - name: Build Minecraft 26 Fabric mod
+        if: matrix.platform == 'fabric26'
+        run: bash gradlew-minecraft26 -PdynmapPlatform=fabric26 :fabric-26.1:build --no-daemon --console=plain
+      - name: Build Minecraft 26 Forge mod
+        if: matrix.platform == 'forge26'
+        run: bash gradlew-minecraft26 -PdynmapPlatform=forge26 :forge-26.1:build --no-daemon --console=plain
       - name: Test shared core
         if: matrix.platform == 'core'
         run: bash gradlew -PdynmapPlatform=core -PjettyTestJavaHome="$JAVA_HOME_8_X64" :DynmapCore:test --no-daemon --console=plain
