@@ -37,7 +37,7 @@ def platform(root):
     match = re.fullmatch(r"""(['"]?)(paper-([0-9.]+)-[0-9]+\.jar)\1""", assignments[0].strip())
     if not match or not (root / match[2]).is_file():
         raise ValueError("missing or unknown Paper jar")
-    if match[3] == "26.2":
+    if match[3] in {"26.2", "26.3"}:
         return "mc26"
     if match[3] in {"1.20.1", "1.21.4", "1.21.8", "1.21.11"}:
         return "legacy"
@@ -56,6 +56,8 @@ def candidate(base, manifest, kind):
         helper = "org/dynmap/bukkit/helper/v26_2/BukkitVersionHelperSpigot26_2.class"
         if (helper in jar.namelist()) != (kind == "mc26"):
             raise ValueError("wrong helper")
+        if kind == "mc26" and "org/dynmap/bukkit/helper/v26x/BukkitVersionHelperSpigot26x.class" not in jar.namelist():
+            raise ValueError("missing 26.3 helper")
         meta = jar.read("plugin.yml").decode()
         if not re.search(r'(?m)^version: "[\w.-]+-acecore-' + revision[:12] + suffix + r'"\s*$', meta):
             raise ValueError("release version mismatch")
