@@ -29,6 +29,7 @@ class ReleaseTest(unittest.TestCase):
                 z.writestr("plugin.yml", f'version: "3.9-acecore-{self.revision[:12]}{suffix}"')
                 if suffix:
                     z.writestr("org/dynmap/bukkit/helper/v26_2/BukkitVersionHelperSpigot26_2.class", b"")
+                    z.writestr("org/dynmap/bukkit/helper/v26x/BukkitVersionHelperSpigot26x.class", b"")
             versions[kind] = digest(jar.read_bytes())
         (self.base / "current.json").write_text(json.dumps({
             "revision": self.revision, "instances": {"test": [digest(b"old")]}, "sha256": versions}))
@@ -48,6 +49,27 @@ class ReleaseTest(unittest.TestCase):
         self.paper("26.2")
         self.assertIn("mc26 installed", install(self.base, self.root, True))
         self.assertEqual((self.plugins / "dynmap/configuration.txt").read_bytes(), b"preserve")
+
+    def test_26_3(self):
+        self.paper("26.3")
+        self.assertIn("mc26 installed", install(self.base, self.root, True))
+        self.assertEqual(install(self.base, self.root), "mc26 current")
+
+    def test_missing_modern_helper(self):
+        self.paper("26.3")
+        path = self.base / self.revision / "mc26.jar"
+        with zipfile.ZipFile(path) as z:
+            entries = [(k, z.read(k)) for k in z.namelist() if "/v26x/" not in k]
+        with zipfile.ZipFile(path, "w") as z:
+            for name, data in entries:
+                z.writestr(name, data)
+        manifest = self.base / "current.json"
+        data = json.loads(manifest.read_text())
+        data["sha256"]["mc26"] = digest(path.read_bytes())
+        manifest.write_text(json.dumps(data))
+        with self.assertRaisesRegex(ValueError, "missing 26.3 helper"):
+            install(self.base, self.root, True)
+        self.assertEqual(self.live.read_bytes(), b"old")
 
     def test_unknown_version(self):
         self.paper("26.4")

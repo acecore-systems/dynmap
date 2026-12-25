@@ -1,10 +1,10 @@
 # 独自版の起動時更新
 
-対象は systemd で管理し、start.sh が JARFILE に Paper のファイル名を直接指定する構成。現在の対象版は 1.20.1、1.21.4、1.21.8、1.21.11 と 26.2。対象を増やす場合は先に該当する Paper で動作を検証する。
+対象は systemd で管理し、start.sh が JARFILE に Paper のファイル名を直接指定する構成。現在の対象版は 1.20.1、1.21.4、1.21.8、1.21.11、26.2、26.3。26.2 と 26.3 では両方のヘルパーを含む mc26 を使う。対象を増やす場合は先に該当する Paper で動作を検証する。
 
 ## 自動配備
 
-acecore-systems/dynmap の v3.0 へのマージを含む push で、GitHub Actions が通常版と 26.2 版をビルドする。各ジョブは verifySpigotJar の検証結果と埋め込み版を確認し、リポジトリ変数 DYNMAP_RELEASE_PUBLIC_KEY の RSA 公開鍵を使って暗号化する。公開される配備用 artifact の内容は release.enc だけ。PR や手動実行の成果物は配備に使わない。
+acecore-systems/dynmap の v3.0 へのマージを含む push で、GitHub Actions が通常版と 26.2 / 26.3 版をビルドする。各ジョブは verifySpigotJar の検証結果と埋め込み版を確認し、リポジトリ変数 DYNMAP_RELEASE_PUBLIC_KEY の RSA 公開鍵を使って暗号化する。公開される配備用 artifact の内容は release.enc だけ。PR や手動実行の成果物は配備に使わない。
 
 本番の dynmap-pull.timer が約10分ごとに GitHub API から先端 SHA を確認する。既に配備済みなら終了する。新しい先端に対する指定ワークフローの push 実行全体が成功し、運用中の版から早送りできる場合だけ両方の artifact を取得する。nightly.link は公開 artifact ID による転送だけに使い、取得した ZIP の SHA-256 を GitHub API の digest と照合してから開く。復号時に AES-GCM でコミットと種別を確認し、両版と全対象の事前検証後に current.json を原子的に切り替える。JAR の置換は次回の通常起動時。自動再起動は行わない。
 
@@ -17,13 +17,13 @@ acecore-systems/dynmap の v3.0 へのマージを含む push で、GitHub Actio
 
 ## 初回または手動での準備
 
-1. フォークの v3.0 への push でビルド検証が成功したコミットを固定する。差分と互換性を確認し、クリーンなコピーで通常版と 26.2 版の verifySpigotJar を実行する。各回の build/reports/acecore/build.json を別々に保存し、revision、dirty が false、版と SHA-256 を照合する。JAR は一般公開しない。
+1. フォークの v3.0 への push でビルド検証が成功したコミットを固定する。差分と互換性を確認し、クリーンなコピーで通常版と 26.2 / 26.3 版の verifySpigotJar を実行する。各回の build/reports/acecore/build.json を別々に保存し、revision、dirty が false、版と SHA-256 を照合する。JAR は一般公開しない。
 2. 管理者専用の非公開ディレクトリに dynmap_release.py と、コミットの完全な SHA を名前とするサブディレクトリを用意する。サブディレクトリには legacy.jar と mc26.jar を置く。次の形式の current.json を用意する。instances は対象と、更新元として確認した JAR の SHA-256 だけを列挙する。未知のファイルを自動で登録しない。
 
 ```json
 {
   "revision": "<40桁のコミットSHA>",
-  "sha256": {"legacy": "<通常版のSHA-256>", "mc26": "<26.2版のSHA-256>"},
+  "sha256": {"legacy": "<通常版のSHA-256>", "mc26": "<26.2 / 26.3版のSHA-256>"},
   "instances": {"example": ["<確認済みの旧版SHA-256>"]}
 }
 ```
